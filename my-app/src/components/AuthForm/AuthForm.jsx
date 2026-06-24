@@ -1,9 +1,9 @@
-import { useState, useCallback } from 'react';
+import { useReducer, useCallback } from 'react';
 import Input from '../Input/Input';
 import { validateLogin, validateSignup, hasErrors } from '../../utils/validation';
 import './AuthForm.css';
 
-/* Initial empty state for all form fields */
+/* ── Initial state ──────────────────────────────────────────────── */
 const INITIAL_FIELDS = {
   name: '',
   email: '',
@@ -11,26 +11,68 @@ const INITIAL_FIELDS = {
   confirmPassword: '',
 };
 
+const INITIAL_STATE = {
+  isLogin: true,
+  fields: INITIAL_FIELDS,
+  errors: {},
+  isLoading: false,
+  successMessage: '',
+};
+
+/* ── Action types ───────────────────────────────────────────────── */
+const TOGGLE_MODE = 'TOGGLE_MODE';
+const SET_FIELD = 'SET_FIELD';
+const SET_ERRORS = 'SET_ERRORS';
+const SUBMIT_START = 'SUBMIT_START';
+const SUBMIT_SUCCESS = 'SUBMIT_SUCCESS';
+const SUBMIT_FINALLY = 'SUBMIT_FINALLY';
+
+/* ── Reducer ────────────────────────────────────────────────────── */
+function authReducer(state, action) {
+  switch (action.type) {
+    case TOGGLE_MODE:
+      return {
+        ...INITIAL_STATE,
+        isLogin: !state.isLogin,
+      };
+    case SET_FIELD:
+      return {
+        ...state,
+        fields: { ...state.fields, [action.name]: action.value },
+        errors: { ...state.errors, [action.name]: undefined },
+      };
+    case SET_ERRORS:
+      return { ...state, errors: action.errors };
+    case SUBMIT_START:
+      return { ...state, isLoading: true, successMessage: '' };
+    case SUBMIT_SUCCESS:
+      return {
+        ...state,
+        isLoading: false,
+        successMessage: action.message,
+        fields: INITIAL_FIELDS,
+        errors: {},
+      };
+    case SUBMIT_FINALLY:
+      return { ...state, isLoading: false };
+    default:
+      return state;
+  }
+}
+
 function AuthForm() {
-  const [isLogin, setIsLogin] = useState(true);
-  const [fields, setFields] = useState(INITIAL_FIELDS);
-  const [errors, setErrors] = useState({});
-  const [isLoading, setIsLoading] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
+  const [state, dispatch] = useReducer(authReducer, INITIAL_STATE);
+  const { isLogin, fields, errors, isLoading, successMessage } = state;
 
   /* Generic change handler — clears error for the edited field */
   const handleChange = useCallback((e) => {
     const { name, value } = e.target;
-    setFields((prev) => ({ ...prev, [name]: value }));
-    setErrors((prev) => ({ ...prev, [name]: undefined }));
+    dispatch({ type: SET_FIELD, name, value });
   }, []);
 
   /* Toggle between Login and Signup — resets all state */
   const toggleMode = () => {
-    setIsLogin((prev) => !prev);
-    setFields(INITIAL_FIELDS);
-    setErrors({});
-    setSuccessMessage('');
+    dispatch({ type: TOGGLE_MODE });
   };
 
   const handleSubmit = async (e) => {
@@ -42,23 +84,21 @@ function AuthForm() {
       : validateSignup(fields);
 
     if (hasErrors(validationErrors)) {
-      setErrors(validationErrors);
+      dispatch({ type: SET_ERRORS, errors: validationErrors });
       return;
     }
 
-    setIsLoading(true);
-    setSuccessMessage('');
+    dispatch({ type: SUBMIT_START });
 
     /* Simulate an async API call */
     try {
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      setSuccessMessage(
-        isLogin ? 'Login successful! Redirecting...' : 'Account created! Welcome aboard.'
-      );
-      setFields(INITIAL_FIELDS);
-      setErrors({});
+      dispatch({
+        type: SUBMIT_SUCCESS,
+        message: isLogin ? 'Login successful! Redirecting...' : 'Account created! Welcome aboard.',
+      });
     } finally {
-      setIsLoading(false);
+      dispatch({ type: SUBMIT_FINALLY });
     }
   };
 
